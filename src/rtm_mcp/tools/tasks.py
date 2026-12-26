@@ -214,8 +214,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
         )
 
         transaction_id = get_transaction_id(result)
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, task_id)
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -274,8 +273,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             task_id=task_id,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, task_id)
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -371,8 +369,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -418,8 +415,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         message = f"Due date set to: {due}" if due else "Due date cleared"
@@ -466,8 +462,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -508,8 +503,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -570,8 +564,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             task_id=ids["task_id"],
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -615,8 +608,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -660,8 +652,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         return build_response(
@@ -706,8 +697,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         message = f"Recurrence set: {repeat}" if repeat else "Recurrence cleared"
@@ -753,8 +743,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         message = f"Start date set: {start}" if start else "Start date cleared"
@@ -800,8 +789,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         message = f"Estimate set: {estimate}" if estimate else "Estimate cleared"
@@ -846,8 +834,7 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
             **ids,
         )
 
-        tasks = parse_tasks_response(result)
-        task_data = tasks[0] if tasks else {}
+        task_data = _get_written_task(result, ids["task_id"])
         timezone = await _get_user_timezone(client)
 
         message = f"URL set: {url}" if url else "URL cleared"
@@ -861,6 +848,19 @@ def register_task_tools(mcp: Any, get_client: Any) -> None:
 
 
 # Helper functions
+
+
+def _get_written_task(result: dict[str, Any], task_id: str | None) -> dict[str, Any]:
+    """Get the task that a write method changed from its response.
+
+    A task series can hold many tasks (one per occurrence of a repeating task),
+    so match by ID instead of taking the first one. Returns {} if the response
+    does not contain the task: no details are better than another task's details.
+    """
+    for task in parse_tasks_response(result):
+        if task["id"] == task_id:
+            return task
+    return {}
 
 
 async def _find_task(
