@@ -111,13 +111,17 @@ def format_task(
 
 
 def format_list(lst: dict[str, Any]) -> dict[str, Any]:
-    """Format a list for response."""
+    """Format a list for response.
+
+    Accepts both raw RTM lists (flags are "1"/"0") and lists from
+    parse_lists_response (flags are already booleans).
+    """
     return {
         "id": lst.get("id"),
         "name": lst.get("name"),
-        "smart": lst.get("smart") == "1",
-        "archived": lst.get("archived") == "1",
-        "locked": lst.get("locked") == "1",
+        "smart": lst.get("smart") in (True, "1"),
+        "archived": lst.get("archived") in (True, "1"),
+        "locked": lst.get("locked") in (True, "1"),
     }
 
 

@@ -1,5 +1,7 @@
 """Tests for response builder."""
 
+import pytest
+
 from rtm_mcp.response_builder import (
     build_response,
     format_list,
@@ -339,3 +341,16 @@ class TestFormatList:
         assert formatted["name"] == "Test List"
         assert formatted["smart"] is False
         assert formatted["locked"] is True
+
+    @pytest.mark.parametrize("flag", ["smart", "archived", "locked"])
+    @pytest.mark.parametrize("parsed", [False, True], ids=["raw", "parsed"])
+    def test_format_list_flags(self, flag: str, parsed: bool) -> None:
+        """Flags survive for raw API lists and for parse_lists_response output."""
+        lst = {"id": "1", "name": "L", "smart": "0", "archived": "0", "locked": "0", flag: "1"}
+        if parsed:
+            lst = parse_lists_response({"lists": {"list": [lst]}})[0]
+
+        formatted = format_list(lst)
+
+        flags = {key: formatted[key] for key in ("smart", "archived", "locked")}
+        assert flags == {"smart": False, "archived": False, "locked": False, flag: True}
