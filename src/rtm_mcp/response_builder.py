@@ -162,12 +162,14 @@ def parse_tasks_response(result: dict[str, Any]) -> list[dict[str, Any]]:
     """Parse RTM tasks response into flat task list.
 
     RTM returns nested structure:
-    tasks.list[].taskseries[].task[]
+    - rtm.tasks.getList: tasks.list[].taskseries[].task[]
+    - write methods (rtm.tasks.add, rtm.tasks.complete, ...):
+      list.taskseries[].task[], without the "tasks" wrapper
 
     We flatten this to a simple list with all IDs attached.
     """
     tasks = []
-    task_lists = result.get("tasks", {}).get("list", [])
+    task_lists = result.get("tasks", result).get("list", [])
 
     if isinstance(task_lists, dict):
         task_lists = [task_lists]
