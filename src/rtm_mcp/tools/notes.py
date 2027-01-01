@@ -178,6 +178,11 @@ def register_note_tools(mcp: Any, get_client: Any) -> None:
     ) -> dict[str, Any]:
         """Get all notes for a task.
 
+        Incomplete tasks are searched first. Completed tasks are searched only
+        if no incomplete task matches, even partially by name; that search loads
+        the full task history, so it can be slow or fail. Use the IDs to get a
+        specific completed task.
+
         Args:
             task_name: Task name to search for
             task_id: Specific task ID
@@ -192,31 +197,27 @@ def register_note_tools(mcp: Any, get_client: Any) -> None:
         client: RTMClient = await get_client()
 
         # Find the task with its notes.
-        # Both lookups filter to incomplete tasks: an unfiltered getList returns
+        # Both lookups try incomplete tasks first: an unfiltered getList returns
         # the whole history (completed tasks included), and RTM can answer
         # HTTP 502 for it on a list with a long history.
         if task_name and not task_id:
             task = await _find_task(client, task_name)
+            if task is None:
+                task = await _find_task(client, task_name, include_completed=True)
             if not task:
                 return build_response(data={"error": f"Task not found: {task_name}"})
         else:
-            if not all([task_id, taskseries_id, list_id]):
+            if not (task_id and taskseries_id and list_id):
                 return build_response(
                     data={"error": "Must provide task_name or all three IDs"},
                 )
             # Fetch the specific task
-            result = await client.call(
-                "rtm.tasks.getList", list_id=list_id, filter="status:incomplete"
-            )
-            tasks = parse_tasks_response(result)
-            task = None
-            for t in tasks:
-                if t["id"] == task_id and t["taskseries_id"] == taskseries_id:
-                    task = t
-                    break
-
+            ids = (task_id, taskseries_id, list_id)
+            task = await _find_task_by_ids(client, *ids)
+            if task is None:
+                task = await _find_task_by_ids(client, *ids, include_completed=True)
             if not task:
-                return build_response(data={"error": "Task not found among incomplete tasks"})
+                return build_response(data={"error": "Task not found"})
 
         notes = task.get("notes", [])
         if isinstance(notes, dict):
@@ -246,9 +247,30 @@ def register_note_tools(mcp: Any, get_client: Any) -> None:
 # Helper functions
 
 
-async def _find_task(client: Any, name: str) -> dict[str, Any] | None:
+async def _find_task_by_ids(
+    client: Any,
+    task_id: str,
+    taskseries_id: str,
+    list_id: str,
+    include_completed: bool = False,
+) -> dict[str, Any] | None:
+    """Find a task by its IDs."""
+    params = {} if include_completed else {"filter": "status:incomplete"}
+    result = await client.call("rtm.tasks.getList", list_id=list_id, **params)
+
+    for task in parse_tasks_response(result):
+        if task["id"] == task_id and task["taskseries_id"] == taskseries_id:
+            return task
+
+    return None
+
+
+async def _find_task(
+    client: Any, name: str, include_completed: bool = False
+) -> dict[str, Any] | None:
     """Find a task by name (fuzzy match)."""
-    result = await client.call("rtm.tasks.getList", filter="status:incomplete")
+    params = {} if include_completed else {"filter": "status:incomplete"}
+    result = await client.call("rtm.tasks.getList", **params)
     tasks = parse_tasks_response(result)
 
     name_lower = name.lower()
